@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>AutoGestión · Monitor de la arquitectura</title>
+<style>
+  :root {
+    --primario:#1E3A8A; --primario-osc:#172E6E; --acento:#2563EB; --fondo:#F4F6FA; --superficie:#fff; --superficie-2:#F9FAFB;
+    --texto:#1F2937; --texto-2:#6B7280; --borde:#E5E7EB; --borde-fuerte:#9CA3AF;
+    --exito:#16A34A; --exito-suave:#DCFCE7; --exito-texto:#166534;
+    --error:#DC2626; --error-suave:#FEE2E2; --error-texto:#991B1B;
+    --adv:#D97706; --adv-suave:#FEF3C7; --adv-texto:#92400E;
+    --info:#0284C7; --info-suave:#E0F2FE; --info-texto:#075985;
+    --neutro-suave:#F3F4F6; --neutro-texto:#374151;
+    --radio:10px; --radio-sm:4px; --sombra:0 1px 2px rgb(16 24 40/.06),0 1px 3px rgb(16 24 40/.08);
+    --fuente:"Segoe UI",Inter,system-ui,-apple-system,Roboto,Arial,sans-serif; --mono:"Cascadia Code",Consolas,ui-monospace,monospace;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:var(--fuente); font-size:15px; color:var(--texto); background:var(--fondo); }
+  .saltar { position:absolute; left:-999px; } .saltar:focus { left:12px; top:12px; z-index:50; background:#fff; padding:8px 12px; }
+  :focus-visible { outline:3px solid var(--acento); outline-offset:2px; }
+  .icono { width:1.1em; height:1.1em; vertical-align:-.18em; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+
+  header { background:var(--primario); color:#fff; padding:10px clamp(12px,3vw,24px); display:flex; align-items:center; gap:12px; flex-wrap:wrap; position:sticky; top:0; z-index:10; }
+  .logo { width:38px; height:38px; border-radius:8px; background:rgb(255 255 255/.14); display:grid; place-items:center; }
+  .marca { font-weight:700; font-size:17px; } .modulo { color:#C7D2FE; }
+  .cab-der { margin-left:auto; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .chip { display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:999px; background:rgb(255 255 255/.14); font-size:13px; }
+  .chip.ok { background:var(--exito-suave); color:var(--exito-texto); font-weight:700; }
+  .chip.mal { background:var(--error-suave); color:var(--error-texto); font-weight:700; }
+  .chip.pausa { background:var(--neutro-suave); color:var(--neutro-texto); font-weight:700; }
+  .btn-cab { background:transparent; color:#fff; border:1px solid rgb(255 255 255/.55); border-radius:var(--radio-sm); min-height:36px; padding:0 12px; font:inherit; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px; }
+  .btn-cab:hover { background:rgb(255 255 255/.12); }
+
+  main { max-width:1400px; margin:0 auto; padding:clamp(12px,3vw,24px); display:grid; gap:16px; }
+  h1 { font-size:22px; margin:0; } h2 { font-size:17px; margin:0 0 12px; }
+  .sub { color:var(--texto-2); font-size:13px; margin:2px 0 0; }
+  .tarjeta { background:var(--superficie); border:1px solid var(--borde); border-radius:var(--radio); box-shadow:var(--sombra); padding:18px; min-width:0; }
+
+  .general { display:flex; align-items:center; gap:16px; flex-wrap:wrap; border-left:6px solid var(--borde-fuerte); }
+  .general .grande { font-size:clamp(22px,3vw,30px); font-weight:700; }
+  .general.NORMAL { border-left-color:var(--exito); } .general.NORMAL .grande { color:var(--exito-texto); }
+  .general.DEGRADADO { border-left-color:var(--adv); } .general.DEGRADADO .grande { color:var(--adv-texto); }
+  .general.SIN_BACKENDS, .general.NGINX_DOWN { border-left-color:var(--error); }
+  .general.SIN_BACKENDS .grande, .general.NGINX_DOWN .grande { color:var(--error-texto); }
+  .general .explica { flex:1 1 320px; color:var(--texto-2); margin:0; }
+
+  .aviso { display:flex; gap:10px; align-items:flex-start; padding:12px 14px; border-radius:6px; border-left:4px solid; }
+  .aviso.error { background:var(--error-suave); border-color:var(--error); color:var(--error-texto); }
+  .aviso.adv { background:var(--adv-suave); border-color:var(--adv); color:var(--adv-texto); }
+  .aviso[hidden] { display:none; }
+
+  .componentes { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); }
+  .comp { display:grid; gap:6px; align-content:start; }
+  .comp-cab { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .comp-nombre { font-weight:700; } .comp-puerto { color:var(--texto-2); font-size:13px; }
+  .lat { font-size:26px; font-weight:700; color:var(--primario); line-height:1.1; }
+  .lat small { font-size:14px; color:var(--texto-2); font-weight:400; }
+  .meta { font-size:12.5px; color:var(--texto-2); word-break:break-all; }
+  .meta code { font-family:var(--mono); }
+
+  .insignia { display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border-radius:999px; font-size:12.5px; font-weight:700; white-space:nowrap; }
+  .UP { background:var(--exito-suave); color:var(--exito-texto); }
+  .DOWN, .NGINX_DOWN, .SIN_BACKENDS { background:var(--error-suave); color:var(--error-texto); }
+  .ERROR_ACCESO, .DEGRADADO { background:var(--adv-suave); color:var(--adv-texto); }
+  .DESCONOCIDO { background:var(--neutro-suave); color:var(--neutro-texto); }
+  .NORMAL { background:var(--exito-suave); color:var(--exito-texto); }
+
+  .dos { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr)); align-items:start; }
+  .ventana { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
+  .ventana label { font-size:13px; color:var(--texto-2); }
+  select, .btn { font:inherit; min-height:38px; border-radius:var(--radio-sm); border:1px solid var(--borde-fuerte); background:#fff; padding:0 12px; color:var(--texto); }
+  .btn { cursor:pointer; font-weight:600; display:inline-flex; align-items:center; gap:6px; }
+  .btn:hover { background:var(--superficie-2); }
+  .rango { font-size:12.5px; color:var(--texto-2); margin:0 0 12px; }
+  .total { font-size:30px; font-weight:700; color:var(--primario); }
+  .barra-fila { display:grid; grid-template-columns:9.5rem 1fr 7.5rem; gap:10px; align-items:center; margin:10px 0; }
+  .pista { position:relative; height:16px; background:var(--neutro-suave); border-radius:4px; overflow:visible; }
+  .relleno { height:100%; border-radius:4px; background:var(--primario); transition:width .4s ease; }
+  .relleno.b { background:var(--acento); } .relleno.gris { background:var(--borde-fuerte); } .relleno.rojo { background:var(--error); }
+  .relleno.verde { background:var(--exito); } .relleno.ambar { background:var(--adv); }
+  .esperado { position:absolute; top:-4px; bottom:-4px; width:2px; background:var(--texto); opacity:.55; }
+  .valor { text-align:right; font-weight:700; font-variant-numeric:tabular-nums; }
+  .valor span { color:var(--texto-2); font-weight:400; }
+  .nota { font-size:12.5px; color:var(--texto-2); margin:10px 0 0; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:10px; margin-bottom:8px; }
+  .kpi { background:var(--superficie-2); border:1px solid var(--borde); border-radius:8px; padding:10px; }
+  .kpi b { display:block; font-size:22px; color:var(--primario); } .kpi span { font-size:12px; color:var(--texto-2); font-weight:600; }
+
+  .tabla-cont { overflow:auto; max-height:420px; border:1px solid var(--borde); border-radius:6px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th { position:sticky; top:0; background:var(--fondo); color:var(--texto-2); font-size:12.5px; text-align:left; padding:9px 10px; border-bottom:1px solid var(--borde); }
+  td { padding:9px 10px; border-bottom:1px solid var(--borde); vertical-align:top; }
+  tr:nth-child(even) td { background:#FAFBFD; }
+  .vacio { text-align:center; color:var(--texto-2); padding:24px; }
+  .flecha { color:var(--texto-2); margin:0 4px; }
+  footer { max-width:1400px; margin:0 auto; padding:0 clamp(12px,3vw,24px) 24px; color:var(--texto-2); font-size:12.5px; }
+  footer a { color:var(--acento); margin-right:10px; white-space:nowrap; }
+  .solo-lectores { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+
+  @media (max-width:640px) {
+    .barra-fila { grid-template-columns:1fr auto; }
+    .barra-fila .pista { grid-column:1/-1; order:3; }
+    td, th { padding:8px 6px; }
+    .col-msj { display:none; }
+  }
+</style>
+</head>
+<body>
+<a class="saltar" href="#principal">Saltar al contenido</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-act" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+  <symbol id="i-pausa" viewBox="0 0 24 24"><path d="M6 4h4v16H6z M14 4h4v16h-4z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 3l14 9-14 9z"/></symbol>
+  <symbol id="i-ref" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8 M21 3v5h-5 M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16 M8 16H3v5"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14 M22 4L12 14.01l-3-3"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0 M15 9l-6 6 M9 9l6 6"/></symbol>
+  <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M21.73 18l-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3 M12 9v4 M12 17h.01"/></symbol>
+  <symbol id="i-dudas" viewBox="0 0 24 24"><path d="M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0 M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3 M12 17h.01"/></symbol>
+  <symbol id="i-marca" viewBox="0 0 24 24"><path d="M12 22V2 M5 12h14"/></symbol>
+</svg>
+
+<header>
+  <div class="logo" aria-hidden="true"><svg class="icono" style="width:22px;height:22px"><use href="#i-act"/></svg></div>
+  <span class="marca">AutoGestión</span><span class="modulo">Monitor de la arquitectura</span>
+  <div class="cab-der">
+    <span id="conexion" class="chip" role="status" aria-live="polite">Conectando…</span>
+    <span class="chip" id="actualizado">—</span>
+    <button class="btn-cab" id="pausar" type="button"><svg class="icono"><use href="#i-pausa"/></svg><span>Pausar</span></button>
+  </div>
+</header>
+
+<main id="principal">
+  <div>
+    <h1>Estado de la arquitectura APE 04</h1>
+    <p class="sub">Datos reales del monitor (puerto 8083): salud cada 5 s, reparto leído del access_log de NGINX y alertas en memoria. Sin datos inventados.</p>
+  </div>
+
+  <div id="avisoMonitor" class="aviso error" role="alert" hidden>
+    <svg class="icono"><use href="#i-alerta"/></svg>
+    <div><strong>El monitor no responde.</strong> <span id="avisoTexto"></span> Se reintenta automáticamente.</div>
+  </div>
+
+  <section class="tarjeta general DESCONOCIDO" id="general" aria-labelledby="t-general">
+    <div>
+      <h2 id="t-general" style="margin:0 0 4px;font-size:13px;color:var(--texto-2);text-transform:uppercase;letter-spacing:.04em">Estado general (NGINX + A/B)</h2>
+      <div class="grande" id="generalValor">—</div>
+    </div>
+    <p class="explica" id="generalTexto">Esperando la primera verificación…</p>
+  </section>
+
+  <section aria-labelledby="t-comp">
+    <h2 id="t-comp">Componentes</h2>
+    <div class="componentes" id="componentes"></div>
+  </section>
+
+  <div class="dos">
+    <section class="tarjeta" aria-labelledby="t-bal">
+      <h2 id="t-bal">Balanceo real (access_log de NGINX)</h2>
+      <div class="ventana">
+        <label for="ventana">Ventana:</label>
+        <select id="ventana">
+          <option value="5">Últimos 5 minutos</option>
+          <option value="15">Últimos 15 minutos</option>
+          <option value="60" selected>Últimos 60 minutos</option>
+          <option value="marca">Desde la marca</option>
+        </select>
+        <button class="btn" type="button" id="marcar" title="Inicia una ventana de medición nueva desde este momento"><svg class="icono"><use href="#i-marca"/></svg>Marcar inicio ahora</button>
+      </div>
+      <p class="rango" id="rango">—</p>
+      <div class="kpis">
+        <div class="kpi"><span>Solicitudes</span><b id="balTotal">—</b></div>
+        <div class="kpi"><span>Sin upstream</span><b id="balSin">—</b></div>
+        <div class="kpi"><span>Fallo de upstream</span><b id="balFallo">—</b></div>
+      </div>
+      <div id="barras"></div>
+      <p class="nota">La línea vertical marca el reparto esperado por los pesos 3:1 (75 % / 25 %). Es una tendencia, no un valor exacto en muestras pequeñas.</p>
+      <p class="nota" id="balNota"></p>
+    </section>
+
+    <section class="tarjeta" aria-labelledby="t-est">
+      <h2 id="t-est">Estadísticas de respuesta (misma ventana)</h2>
+      <div class="kpis">
+        <div class="kpi"><span>Total</span><b id="estTotal">—</b></div>
+        <div class="kpi"><span>Promedio</span><b id="estProm">—</b></div>
+      </div>
+      <div id="codigos"></div>
+      <p class="nota" id="estCriterio"></p>
+    </section>
+  </div>
+
+  <section class="tarjeta" aria-labelledby="t-al">
+    <h2 id="t-al">Alertas de transición (últimas 20)</h2>
+    <div class="tabla-cont" tabindex="0" role="region" aria-label="Alertas">
+      <table>
+        <caption class="solo-lectores">Cambios de estado registrados por el monitor, el más reciente primero</caption>
+        <thead><tr><th>Hora</th><th>Componente</th><th>Cambio</th><th class="col-msj">Mensaje</th></tr></thead>
+        <tbody id="alertas"><tr><td colspan="4" class="vacio">Sin alertas todavía.</td></tr></tbody>
+      </table>
+    </div>
+    <p class="nota" id="alNota"></p>
+  </section>
+</main>
+
+<footer>
+  JSON del monitor:
+  <a href="/api/monitor/estado" target="_blank" rel="noopener">/estado</a>
+  <a href="/api/monitor/instancias" target="_blank" rel="noopener">/instancias</a>
+  <a href="/api/monitor/servicios" target="_blank" rel="noopener">/servicios</a>
+  <a href="/api/monitor/balanceo" target="_blank" rel="noopener">/balanceo</a>
+  <a href="/api/monitor/estadisticas" target="_blank" rel="noopener">/estadisticas</a>
+  <a href="/api/monitor/alertas" target="_blank" rel="noopener">/alertas</a>
+  · El historial vive en memoria y se pierde al reiniciar el monitor.
+</footer>
+
+<script>
+'use strict';
+const INTERVALO = 5000;
+const $ = (id) => document.getElementById(id);
+let pausado = false, enCurso = false, temporizador = null, marca = null;
+
+const ESTADOS = {
+  UP: ['UP', 'i-ok'], DOWN: ['DOWN', 'i-x'], ERROR_ACCESO: ['Error de acceso', 'i-alerta'], DESCONOCIDO: ['Sin datos', 'i-dudas'],
+  NORMAL: ['NORMAL', 'i-ok'], DEGRADADO: ['DEGRADADO', 'i-alerta'], SIN_BACKENDS: ['SIN_BACKENDS', 'i-x'], NGINX_DOWN: ['NGINX_DOWN', 'i-x']
+};
+const GENERAL = {
+  NORMAL: 'NGINX responde y las dos instancias de vehículos (8092 y 8093) están UP.',
+  DEGRADADO: 'NGINX responde pero solo una instancia está UP: el tráfico continúa por la que queda.',
+  SIN_BACKENDS: 'NGINX responde pero ninguna instancia de vehículos está UP: las rutas de vehículos devolverán error de upstream.',
+  NGINX_DOWN: 'NGINX (/nginx-ping) no responde. El monitor sigue funcionando e informa igualmente las instancias.',
+  DESCONOCIDO: 'Esperando la primera verificación…'
+};
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function insignia(estado) {
+  const [t, ic] = ESTADOS[estado] || [estado, 'i-dudas'];
+  return `<span class="insignia ${esc(estado)}"><svg class="icono"><use href="#${ic}"/></svg>${esc(t)}</span>`;
+}
+function hora(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return isNaN(d) ? iso : d.toLocaleTimeString('es-EC', { hour12: false });
+}
+function fechaHora(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return isNaN(d) ? iso : d.toLocaleString('es-EC', { hour12: false });
+}
+/** ISO-8601 con la zona local (el monitor exige zona, p. ej. -05:00). */
+function isoLocal(d) {
+  const p = (n) => String(Math.abs(n)).padStart(2, '0');
+  const off = -d.getTimezoneOffset();
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}${off >= 0 ? '+' : '-'}${p(Math.trunc(off / 60))}:${p(off % 60)}`;
+}
+async function obtener(ruta, signal) {
+  const r = await fetch(ruta, { signal, headers: { Accept: 'application/json' }, cache: 'no-store' });
+  if (!r.ok) throw new Error(`${ruta} respondió HTTP ${r.status}`);
+  return r.json();
+}
+
+function tarjeta(nombre, puerto, o, extra) {
+  const lat = o && o.latenciaMs != null ? `${o.latenciaMs}<small> ms</small>` : '<small>sin respuesta</small>';
+  return `<article class="tarjeta comp" aria-label="${esc(nombre)}">
+      <div class="comp-cab"><div><div class="comp-nombre">${esc(nombre)}</div><div class="comp-puerto">Puerto ${esc(puerto)}${extra ? ' · ' + esc(extra) : ''}</div></div>${insignia(o ? o.estado : 'DESCONOCIDO')}</div>
+      <div class="lat">${lat}</div>
+      <div class="meta">HTTP ${o && o.codigoHttp != null ? esc(o.codigoHttp) : '—'} · revisado ${hora(o && (o.ultimaRevision || o.fechaHora))}</div>
+      <div class="meta"><code>${esc(o ? (o.urlConsultada || o.url) : '')}</code></div>
+      ${o && o.criterio ? `<div class="meta">${esc(o.criterio)}</div>` : ''}
+    </article>`;
+}
+
+function barra(etiqueta, n, pct, clase, esperado) {
+  return `<div class="barra-fila">
+      <div>${etiqueta}</div>
+      <div class="pista" aria-hidden="true"><div class="relleno ${clase}" style="width:${Math.min(100, pct)}%"></div>${esperado != null ? `<div class="esperado" style="left:${esperado}%"></div>` : ''}</div>
+      <div class="valor">${n} <span>· ${pct.toFixed(1)} %</span></div>
+    </div>`;
+}
+
+function ventana() {
+  const v = $('ventana').value;
+  const fin = new Date();
+  const inicio = v === 'marca' ? (marca || new Date(fin - 60 * 60000)) : new Date(fin - Number(v) * 60000);
+  return `desde=${encodeURIComponent(isoLocal(inicio))}&hasta=${encodeURIComponent(isoLocal(fin))}`;
+}
+
+async function actualizar() {
+  if (enCurso || pausado) return;
+  enCurso = true;
+  const ctrl = new AbortController();
+  const corte = setTimeout(() => ctrl.abort(), 4000);
+  try {
+    const q = ventana();
+    const [estado, inst, serv, nginx, bal, est, al] = await Promise.all([
+      obtener('/api/monitor/estado', ctrl.signal), obtener('/api/monitor/instancias', ctrl.signal),
+      obtener('/api/monitor/servicios', ctrl.signal), obtener('/api/monitor/nginx', ctrl.signal),
+      obtener('/api/monitor/balanceo?' + q, ctrl.signal), obtener('/api/monitor/estadisticas?' + q, ctrl.signal),
+      obtener('/api/monitor/alertas', ctrl.signal)
+    ]);
+    pintar(estado, inst, serv, nginx, bal, est, al);
+    $('avisoMonitor').hidden = true;
+    $('conexion').className = 'chip ok'; $('conexion').textContent = '● Monitor en línea';
+    $('actualizado').textContent = 'Actualizado ' + new Date().toLocaleTimeString('es-EC', { hour12: false });
+  } catch (e) {
+    $('avisoMonitor').hidden = false;
+    $('avisoTexto').textContent = e.name === 'AbortError' ? 'No contestó en 4 segundos.' : (e.message.includes('HTTP') ? e.message + '.' : 'No se pudo conectar con 127.0.0.1:8083.');
+    $('conexion').className = 'chip mal'; $('conexion').textContent = '● Monitor sin respuesta';
+  } finally {
+    clearTimeout(corte);
+    enCurso = false;
+  }
+}
+
+function pintar(estado, inst, serv, nginx, bal, est, al) {
+  const g = estado.estadoGeneral || 'DESCONOCIDO';
+  $('general').className = 'tarjeta general ' + g;
+  $('generalValor').textContent = (ESTADOS[g] || [g])[0];
+  $('generalTexto').textContent = (GENERAL[g] || '') + ' Última revisión: ' + fechaHora(estado.ultimaRevision) + '.';
+
+  const pesos = { 8092: 'peso 3', 8093: 'peso 1' };
+  $('componentes').innerHTML =
+    tarjeta('NGINX (/nginx-ping)', 8090, nginx ? { ...nginx, ultimaRevision: nginx.fechaHora } : null, 'entrada única') +
+    inst.map((i) => tarjeta('Vehículos ' + i.nombre, i.puerto, i, pesos[i.puerto])).join('') +
+    serv.map((s) => tarjeta(s.descripcion || s.nombre, s.puerto, s)).join('');
+
+  $('rango').textContent = `Ventana: ${fechaHora(bal.inicioVentana)} → ${fechaHora(bal.finVentana)}` + (bal.logDisponible ? '' : ' · ⚠ No se puede leer el access_log configurado.');
+  $('balTotal').textContent = bal.totalSolicitudes;
+  $('balSin').textContent = bal.sinUpstream;
+  $('balFallo').textContent = bal.falloUpstream;
+  const esperado = { 8092: 75, 8093: 25 };
+  $('barras').innerHTML = bal.backends.map((b, i) => barra(`Vehículos ${esc(b.nombre)} <span class="comp-puerto">(${b.puerto})</span>`, b.solicitudes, b.porcentaje, i === 0 ? '' : 'b', esperado[b.puerto])).join('')
+    + barra('Sin upstream', bal.sinUpstream, bal.porcentajeSinUpstream, 'gris')
+    + barra('Fallo de upstream', bal.falloUpstream, bal.porcentajeFalloUpstream, 'rojo');
+  $('balNota').textContent = bal.totalSolicitudes === 0 ? 'No hay solicitudes de vehículos en esta ventana: haga peticiones por NGINX (8090) para medir el reparto.' : (bal.nota || '');
+
+  $('estTotal').textContent = est.totalPeticiones;
+  $('estProm').textContent = est.promedioRespuestaMs == null ? '—' : est.promedioRespuestaMs.toFixed(1) + ' ms';
+  const t = est.totalPeticiones || 0, pct = (n) => t ? (n * 100 / t) : 0;
+  $('codigos').innerHTML = barra('2xx correctas', est.respuestas2xx, pct(est.respuestas2xx), 'verde')
+    + barra('4xx del cliente', est.respuestas4xx, pct(est.respuestas4xx), 'ambar')
+    + barra('5xx del servidor', est.respuestas5xx, pct(est.respuestas5xx), 'rojo')
+    + (est.otrasRespuestas ? barra('Otras', est.otrasRespuestas, pct(est.otrasRespuestas), 'gris') : '');
+  $('estCriterio').textContent = est.criterioVentana || '';
+
+  $('alertas').innerHTML = al.alertas.length === 0
+    ? '<tr><td colspan="4" class="vacio">Sin alertas: no hubo cambios de estado desde que arrancó el monitor.</td></tr>'
+    : al.alertas.map((a) => `<tr><td>${hora(a.timestamp)}</td><td>${esc(a.componente)}</td><td>${insignia(a.estadoAnterior)}<span class="flecha">→</span>${insignia(a.estadoNuevo)}</td><td class="col-msj">${esc(a.mensaje)}</td></tr>`).join('');
+  $('alNota').textContent = al.nota || '';
+}
+
+function programar() {
+  clearInterval(temporizador);
+  temporizador = setInterval(actualizar, INTERVALO);
+}
+$('pausar').addEventListener('click', () => {
+  pausado = !pausado;
+  $('pausar').innerHTML = pausado ? '<svg class="icono"><use href="#i-play"/></svg><span>Reanudar</span>' : '<svg class="icono"><use href="#i-pausa"/></svg><span>Pausar</span>';
+  if (pausado) { $('conexion').className = 'chip pausa'; $('conexion').textContent = '❚❚ En pausa'; }
+  else actualizar();
+});
+$('ventana').addEventListener('change', actualizar);
+$('marcar').addEventListener('click', () => {
+  marca = new Date();
+  $('ventana').value = 'marca';
+  actualizar();
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) actualizar(); });
+actualizar();
+programar();
+</script>
+</body>
+</html>
