@@ -16,9 +16,11 @@ import org.springframework.stereotype.Service;
 import ec.edu.uta.monitor_balancer_service.client.ClienteHttpSalud;
 import ec.edu.uta.monitor_balancer_service.config.MonitorProperties;
 import ec.edu.uta.monitor_balancer_service.config.MonitorProperties.Instancia;
+import ec.edu.uta.monitor_balancer_service.config.MonitorProperties.Servicio;
 import ec.edu.uta.monitor_balancer_service.dto.EstadoResponse;
 import ec.edu.uta.monitor_balancer_service.dto.InstanciaResponse;
 import ec.edu.uta.monitor_balancer_service.dto.InstanciaResumen;
+import ec.edu.uta.monitor_balancer_service.dto.ServicioResponse;
 import ec.edu.uta.monitor_balancer_service.model.Observacion;
 import jakarta.annotation.PreDestroy;
 
@@ -37,7 +39,7 @@ public class SaludService {
     private final ClienteHttpSalud cliente;
     private final AlertaService alertas;
 
-    private final ExecutorService pool = Executors.newFixedThreadPool(4);
+    private final ExecutorService pool = Executors.newFixedThreadPool(6);
     private final Map<String, Observacion> ultimas = new ConcurrentHashMap<>();
     private final Deque<Observacion> historial = new ArrayDeque<>();
     private volatile String estadoGeneral = "DESCONOCIDO";
@@ -63,6 +65,10 @@ public class SaludService {
         for (Instancia i : props.getInstancias()) {
             tareas.add(CompletableFuture.supplyAsync(
                     () -> cliente.sondear(componente(i), i.getUrl()), pool));
+        }
+        for (Servicio sv : props.getServicios()) {
+            tareas.add(CompletableFuture.supplyAsync(
+                    () -> cliente.sondear(sv.getNombre(), sv.getUrl(), sv.getCodigosOk()), pool));
         }
 
         String ts = null;
@@ -107,7 +113,14 @@ public class SaludService {
                     o == null ? "DESCONOCIDO" : o.estado(),
                     o == null ? null : o.latenciaMs()));
         }
-        return new EstadoResponse(nginx, estadoGeneral, lista, ultimaRevision);
+        List<InstanciaResumen> complementarios = new ArrayList<>();
+        for (Servicio sv : props.getServicios()) {
+            Observacion o = ultimas.get(sv.getNombre());
+            complementarios.add(new InstanciaResumen(sv.getPuerto(),
+                    o == null ? "DESCONOCIDO" : o.estado(),
+                    o == null ? null : o.latenciaMs()));
+        }
+        return new EstadoResponse(nginx, estadoGeneral, lista, complementarios, ultimaRevision);
     }
 
     public List<InstanciaResponse> instancias() {
@@ -122,6 +135,27 @@ public class SaludService {
                     o == null ? null : o.fechaHora()));
         }
         return lista;
+    }
+
+    /** Servicios complementarios de la APE 04 (FastAPI y notificaciones). */
+    public List<ServicioResponse> servicios() {
+        List<ServicioResponse> lista = new ArrayList<>();
+        for (Servicio sv : props.getServicios()) {
+            Observacion o = ultimas.get(sv.getNombre());
+            lista.add(new ServicioResponse(
+                    sv.getNombre(), sv.getDescripcion(), sv.getPuerto(), sv.getUrl(),
+                    o == null ? "DESCONOCIDO" : o.estado(),
+                    o == null ? null : o.latenciaMs(),
+                    o == null ? null : o.codigoHttp(),
+                    "UP si responde con " + sv.getCodigosOk(),
+                    o == null ? null : o.fechaHora()));
+        }
+        return lista;
+    }
+
+    /** Observaciones del ultimo sondeo de NGINX (para la interfaz). */
+    public Observacion nginx() {
+        return ultimas.get(NGINX);
     }
 
     public synchronized List<Observacion> historial(int limite) {

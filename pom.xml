@@ -9,10 +9,10 @@
 		<relativePath/>
 	</parent>
 	<groupId>ec.edu.uta</groupId>
-	<artifactId>monitor-balancer-service</artifactId>
+	<artifactId>ape04-monitor</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name>monitor-balancer-service</name>
-	<description>Monitor de balanceo NGINX y salud de instancias (APE 03)</description>
+	<name>ape04-monitor</name>
+	<description>Monitor de NGINX, instancias y servicios de la APE 04 (adaptado del monitor de la APE 03)</description>
 	<properties>
 		<java.version>17</java.version>
 	</properties>

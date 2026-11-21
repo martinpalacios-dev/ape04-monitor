@@ -6,4 +6,5 @@ public record EstadoResponse(
         String nginx,
         String estadoGeneral,
         List<InstanciaResumen> instancias,
+        List<InstanciaResumen> serviciosComplementarios,
         String ultimaRevision) {}

@@ -16,6 +16,7 @@ import ec.edu.uta.monitor_balancer_service.dto.BalanceoResponse;
 import ec.edu.uta.monitor_balancer_service.dto.EstadisticasResponse;
 import ec.edu.uta.monitor_balancer_service.dto.EstadoResponse;
 import ec.edu.uta.monitor_balancer_service.dto.InstanciaResponse;
+import ec.edu.uta.monitor_balancer_service.dto.ServicioResponse;
 import ec.edu.uta.monitor_balancer_service.model.Alerta;
 import ec.edu.uta.monitor_balancer_service.model.Observacion;
 import ec.edu.uta.monitor_balancer_service.service.AlertaService;
@@ -44,6 +45,18 @@ public class MonitorController {
     @GetMapping("/instancias")
     public List<InstanciaResponse> instancias() {
         return salud.instancias();
+    }
+
+    /** APE 04: FastAPI (ventas/compradores) y notificaciones-service. */
+    @GetMapping("/servicios")
+    public List<ServicioResponse> servicios() {
+        return salud.servicios();
+    }
+
+    /** Ultima observacion de NGINX (/nginx-ping): estado, latencia y codigo. */
+    @GetMapping("/nginx")
+    public Observacion nginx() {
+        return salud.nginx();
     }
 
     /** Opcional: ?desde=2026-10-26T20:00:00-05:00&hasta=... (por defecto, ultimos N minutos). */

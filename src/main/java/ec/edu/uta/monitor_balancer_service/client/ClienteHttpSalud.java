@@ -1,5 +1,7 @@
 package ec.edu.uta.monitor_balancer_service.client;
 
+import java.util.Collection;
+
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -25,6 +27,14 @@ public class ClienteHttpSalud {
     }
 
     public Observacion sondear(String componente, String url) {
+        return sondear(componente, url, null);
+    }
+
+    /**
+     * Variante para servicios complementarios: los codigos de codigosOk cuentan como UP
+     * (por ejemplo, 401 de un endpoint protegido demuestra que el proceso responde).
+     */
+    public Observacion sondear(String componente, String url, Collection<Integer> codigosOk) {
         String ts = Fechas.ahora();
         long inicio = System.nanoTime();
         try {
@@ -32,7 +42,8 @@ public class ClienteHttpSalud {
             Integer codigo = client.get().uri(url)
                     .exchange((req, res) -> res.getStatusCode().value());
             long ms = (System.nanoTime() - inicio) / 1_000_000;
-            return new Observacion(ts, componente, url, clasificar(codigo), ms, codigo);
+            String estado = codigosOk != null && codigosOk.contains(codigo) ? "UP" : clasificar(codigo);
+            return new Observacion(ts, componente, url, estado, ms, codigo);
         } catch (Exception e) {
             // conexion rechazada, timeout, host inalcanzable...
             return new Observacion(ts, componente, url, "DOWN", null, null);
